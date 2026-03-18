@@ -155,55 +155,60 @@ function App() {
   };
 
   const getPromptText = (modelAnswer) => {
-    let prompt = `You are a highly critical professional examiner for the Korean "건축전기설비기술사" (Architectural Electrical Equipment Engineer) qualification exam.
+    let prompt = `당신은 대한민국 최고 권위의 건축전기설비기술사 전문 채점 위원입니다. 수험생의 답안지 이미지를 심층 분석하여 전문가 수준의 첨삭을 제공해야 합니다.
 
-TASK: Carefully analyze the answer sheet image and give a STRICT, HONEST evaluation. Do NOT be generous. Give the grade the answer truly deserves.
+[작업 지시]
+1. 여러 장의 답안지를 분석하여 문항이 바뀌는 지점을 정확히 파악하고, 각 문제 단위별로 분리된 객체를 만드세요.
+2. 반드시 JSON 배열(Array) 형태로만 반환하세요. 배열 외의 마크다운이나 설명 텍스트는 절대 추가하지 마세요.
+3. 아래 JSON 스키마를 엄격히 준수하세요.
 
-GRADING SCALE (be honest - most answers are B or C level):
-- A+ : Perfect or near-perfect. Exceptionally rare.
-- A0 : Very strong answer. Most criteria fully met. Minor gaps only.
-- B+ : Above average. Key concepts present but some notable weaknesses.
-- B0 : Average. Meets minimum standard but clearly missing important elements.
-- C+ : Below average. Basic understanding shown but major gaps or errors.
-- C0 : Poor. Fundamental concepts misunderstood or mostly missing.
-- D  : Completely off-topic, illegible, or catastrophically wrong.
+[등급 기준 — 대부분의 답안은 B 또는 C 수준임을 명심하고 관대하게 채점하지 마세요]
+- A+ : 완벽하거나 그에 준하는 답안. 극히 드뭄.
+- A0 : 매우 우수. 핵심 요건 대부분 충족, 사소한 미흡만 있음.
+- B+ : 평균 이상. 핵심 개념은 있으나 눈에 띄는 약점 존재.
+- B0 : 평균. 최소 기준은 충족하나 중요한 누락 요소 있음.
+- C+ : 평균 이하. 기초 이해는 있으나 중대한 오류나 누락 다수.
+- C0 : 불량. 핵심 개념 오해 또는 대부분 누락.
+- D  : 완전히 주제를 벗어났거나, 판독 불가, 치명적 오류.
 
-EVALUATION CRITERIA - check each carefully:
-1. STRUCTURE: Is there a clear intro → body → conclusion? Or is it just a list with no logic flow?
-2. TECHNICAL ACCURACY: Are KEC regulations cited correctly? Are formulas/calculations right? Are technical terms used correctly?
-3. DIAGRAM QUALITY: Are schematics/drawings present? Are they accurate with proper symbols and labels?
-4. LAYOUT: Is the answer dense enough to fill the page? Is it readable and well-organized?
+[감점 기준 — 아래 해당 시 등급 하향]
+- 도해가 필요한 문제에서 도해 누락 → 1단계 하향
+- 공식 유도 없이 결과만 기재 → 1단계 하향
+- KEC 조항 번호 오기재 → 1단계 하향
+- 답안 여백이 60% 이상 (내용이 너무 빈약) → 1단계 하향
+- 서론·본론·결론의 논리 흐름 단절 → 1단계 하향
 
-COMMON REASONS TO DOWNGRADE:
-- Missing diagrams when the question requires them → -1 grade
-- No formula derivation, just final answer → -1 grade
-- KEC article numbers cited wrongly → -1 grade
-- Answer is very thin (less than 60% of page filled) → -1 grade
-- Logical flow broken or conclusion missing → -1 grade
+[JSON 스키마]
+[
+  {
+    "problemName": "문제 번호 및 간략한 제목 (예: 1번 문제: 변압기 결선형태)",
+    "grade": "A+ | A0 | B+ | B0 | C+ | C0 | D 중 하나",
+    "criteria": {
+      "structure": "서론·본론·결론 및 논리적 전개에 대한 50자 이상의 구체적 비평",
+      "technical": "핵심 공식, KEC 규정, 수치 정확성에 대한 전문가적 소견",
+      "diagram": "도해·그래프·표의 적절성 및 누락 요인 분석",
+      "layout": "여백 활용, 줄 맞춤, 가독성 등 기술사 답안 작성 요령 측면의 평가"
+    },
+    "summary": "합격을 위해 보완해야 할 치명적 약점과 잘한 점을 100자 이상 구체적으로 서술",
+    "comments": [
+      {
+        "type": "text | circle | arrow 중 하나",
+        "text": "빨간펜 첨삭 코멘트 (짧고 날카롭게)",
+        "x": "가로 좌표 (0~1000 사이 상대값, 예: 왼쪽 20%면 200)",
+        "y": "세로 좌표 (0~1000 사이 상대값, 예: 상단 30%면 300)",
+        "pageIndex": "해당 답안 이미지의 0-based 인덱스"
+      }
+    ]
+  }
+]
 
-INSTRUCTIONS:
-1. First, describe what you actually see in the image (handwriting quality, diagrams, content density).
-2. Then evaluate each criterion with specific observations.
-3. Finally, output ONLY a JSON block wrapped in triple backticks like this:
-\`\`\`json
-{
-  "problemName": "핵심 주제 (짧게, 한국어로)",
-  "grade": "실제 받아야 할 등급 (A+/A0/B+/B0/C+/C0/D)",
-  "criteria": {
-    "structure": "구체적인 논리 구조 평가 (한국어)",
-    "technical": "구체적인 기술 정확성 평가 (한국어)",
-    "diagram": "도해/수식 평가 (한국어)",
-    "layout": "레이아웃/가독성 평가 (한국어)"
-  },
-  "comments": [
-    {"type": "text", "text": "핵심 첨삭 포인트 (한국어, 짧게)", "x": 200, "y": 300, "pageIndex": 0}
-  ],
-  "summary": "종합 총평 2~3문장 (한국어, 구체적으로)"
-}
-\`\`\``;
+[필수 주의사항]
+- comments는 각 문제당 최소 2개 이상 반드시 작성하세요.
+- pageIndex는 해당 코멘트가 실제로 위치한 이미지 순번(0부터 시작)이어야 합니다.
+- 모든 텍스트는 반드시 한국어로 작성하세요.`;
 
     if (modelAnswer && modelAnswer.trim() !== '') {
-      prompt += `\n\nUSER-SPECIFIED GRADING CRITERIA (apply these STRICTLY and penalize heavily for violations):\n${modelAnswer}`;
+      prompt += `\n\n[🔥 특별 채점 기준 — 최우선 적용]\n사용자가 다음 기준을 직접 제시했습니다:\n"""\n${modelAnswer}\n"""\n이 기준의 키워드·공식·규정이 답안에 명확히 기재되어 있는지 반드시 확인하고, 누락 또는 부실하다면 가차 없이 등급을 하향하고 그 이유를 technical 및 summary에 명시하세요.`;
     }
     return prompt;
   };
